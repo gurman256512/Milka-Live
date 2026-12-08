@@ -1,0 +1,12 @@
+services:
+  milka-live:
+    build: .
+    container_name: milka-live
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${HOST_PORT:-127.0.0.1:8080}:8080"
+    volumes:
+      - milka_data:/data
+volumes:
+  milka_data:
