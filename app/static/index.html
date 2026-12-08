@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Milka Live</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c30;--line:#26334d;--text:#edf2ff;--muted:#91a0ba}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#1b2b50 0,transparent 35%),var(--bg);color:var(--text);font:15px system-ui,Segoe UI,sans-serif}
+main{max-width:1050px;margin:48px auto;padding:0 20px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}h1{font-size:30px;margin:0}p{color:var(--muted)}
+.panel{background:#121b2eeb;border:1px solid var(--line);border-radius:16px;padding:22px;margin:16px 0}
+input,select,button{font:inherit;border-radius:9px;padding:11px 13px;border:1px solid var(--line);background:#0d1527;color:var(--text)}
+button{cursor:pointer;background:#293b68;border-color:#435b96}.danger{background:#4b2332;border-color:#754052}
+form{display:grid;grid-template-columns:1.2fr 1fr 1.5fr auto;gap:10px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}
+.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#23365b;color:#cbd6ff;font-size:12px}.muted{color:var(--muted)}
+@media(max-width:720px){form{grid-template-columns:1fr}main{margin:24px auto}.top{align-items:flex-start;flex-direction:column}table{font-size:13px}th,td{padding:9px 5px}}
+</style></head><body><main>
+<section id="login" class="panel"><h1>Milka Live</h1><p>Вход в панель управления</p><div class="row"><input id="token" type="password" placeholder="Административный токен" style="flex:1;min-width:180px"><button onclick="login()">Войти</button></div><div id="loginMsg"></div></section>
+<section id="app" hidden><div class="top"><div><h1>Milka Live</h1><p>Панель управления VPN-сервером · ранняя версия</p></div><button class="danger" onclick="logout()">Выйти</button></div>
+<div class="panel"><h2>Добавить клиента</h2><form id="createForm"><input name="name" placeholder="Имя клиента" maxlength="80" required><select name="protocol"><option value="hysteria2">Hysteria 2</option><option value="vless">VLESS</option><option value="wireguard">WireGuard</option></select><input name="note" placeholder="Примечание (необязательно)" maxlength="300"><button>Добавить</button></form><p id="message"></p></div>
+<div class="panel"><div class="row" style="justify-content:space-between"><h2>Клиенты</h2><button onclick="load()">Обновить</button></div><div style="overflow:auto"><table><thead><tr><th>Имя</th><th>Протокол</th><th>Статус</th><th>Добавлен</th><th></th></tr></thead><tbody id="clients"></tbody></table></div><p class="muted">Эта версия хранит список клиентов. Создание реальных VPN-туннелей и выдача конфигураций пока не реализованы.</p></div></section></main>
+<script>
+let auth=localStorage.getItem('milka_token')||'';const headers=()=>({'Content-Type':'application/json','Authorization':'Bearer '+auth});
+function show(){document.getElementById('login').hidden=!!auth;document.getElementById('app').hidden=!auth;if(auth)load()}
+async function login(){auth=document.getElementById('token').value.trim();try{let r=await fetch('/api/clients',{headers:headers()});if(!r.ok)throw Error('Токен не принят');localStorage.setItem('milka_token',auth);show()}catch(e){document.getElementById('loginMsg').textContent=e.message;auth=''}}
+function logout(){auth='';localStorage.removeItem('milka_token');show()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){let r=await fetch('/api/clients',{headers:headers()});if(r.status===401){logout();return}let data=await r.json();document.getElementById('clients').innerHTML=data.map(c=>'<tr><td>'+esc(c.name)+'</td><td><span class="pill">'+esc(c.protocol)+'</span></td><td>'+(c.enabled?'Активен':'Отключён')+'</td><td>'+new Date(c.created_at).toLocaleDateString()+'</td><td><button class="danger" onclick="removeClient(\''+c.id+'\')">Удалить</button></td></tr>').join('')||'<tr><td colspan="5" class="muted">Клиентов пока нет</td></tr>'}
+document.getElementById('createForm').addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target);let r=await fetch('/api/clients',{method:'POST',headers:headers(),body:JSON.stringify(Object.fromEntries(f))});document.getElementById('message').textContent=r.ok?'Клиент добавлен':(await r.text());if(r.ok){e.target.reset();load()}})
+async function removeClient(id){if(!confirm('Удалить клиента?'))return;let r=await fetch('/api/clients/'+id,{method:'DELETE',headers:headers()});if(r.ok)load()}show();
+</script></body></html>
